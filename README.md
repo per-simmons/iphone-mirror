@@ -28,7 +28,7 @@ You need macOS 14+ and Xcode command line tools. `fetch-bezels.sh` needs Python 
 | T | keep on top of other windows |
 | Q, ⌘Q, right-click → Quit | quit |
 
-Drag anywhere to move it; resize from the edges.
+Drag anywhere to move it; resize from the edges. Turn the phone sideways and the window turns to landscape with it.
 
 ## Limits
 
