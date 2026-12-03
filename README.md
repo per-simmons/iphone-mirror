@@ -2,9 +2,7 @@
 
 A tiny macOS app that mirrors your iPhone's screen live over a USB cable, inside Apple's official iPhone 17 Pro frame. Good for recording app demos.
 
-[![iPhone Mirror demo: live iPhone in Apple's frame, color swap, landscape, phone audio](docs/demo.jpg)](docs/demo.mp4)
-
-*Click for the 21-second demo.*
+https://github.com/user-attachments/assets/32addb34-9a5e-4f74-b049-23ea4ea93dc3
 
 It uses the same screen-capture feed QuickTime uses for a cable-connected iPhone. You get full resolution at 60 fps, drawn as each frame arrives. No AirPlay, no streaming service.
 
