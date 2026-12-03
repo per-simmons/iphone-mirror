@@ -104,6 +104,7 @@ final class App: NSObject, NSApplicationDelegate, AVCaptureVideoDataOutputSample
     var activity: NSObjectProtocol?, frames = 0
     let view = MirrorView(frame: .zero)
     let session = AVCaptureSession()
+    let audioOut = AVCaptureAudioPreviewOutput()
     var color = 0, sizeStep = 1
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -156,6 +157,8 @@ final class App: NSObject, NSApplicationDelegate, AVCaptureVideoDataOutputSample
         if session.canAddInput(input) { session.addInput(input) }
         if session.outputs.isEmpty {
             if session.canAddOutput(videoOut) { session.addOutput(videoOut) }
+            // iOS reroutes its audio to the USB host while mirroring; play it on the Mac's default output.
+            if session.canAddOutput(audioOut) { session.addOutput(audioOut) }
         }
         session.commitConfiguration()
         view.hint.isHidden = true
@@ -215,6 +218,10 @@ final class App: NSObject, NSApplicationDelegate, AVCaptureVideoDataOutputSample
     }
 
     func key(_ e: NSEvent) -> NSEvent? {
+        // The phone ignores its own volume buttons while its audio is routed to the Mac, so ↑/↓ set it here.
+        if e.keyCode == 126 || e.keyCode == 125 {
+            audioOut.volume = min(1, max(0, audioOut.volume + (e.keyCode == 126 ? 0.1 : -0.1))); return nil
+        }
         switch e.charactersIgnoringModifiers?.lowercased() {
         case "q": NSApp.terminate(nil)
         case "b":
