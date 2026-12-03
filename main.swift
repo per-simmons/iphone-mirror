@@ -47,6 +47,7 @@ final class MirrorView: NSView {
     let phone = CALayer(), preview = AVSampleBufferDisplayLayer(), bezel = CALayer()
     let mask = CALayer(), hint = CATextLayer()
     var stage = false { didSet { layout(); window?.invalidateShadow() } }
+    var landscape = false { didSet { layout(); window?.invalidateShadow() } }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -75,15 +76,21 @@ final class MirrorView: NSView {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         layer!.backgroundColor = stage ? stageColor.cgColor : .clear
         let b = bounds
-        let h = stage ? b.height * 0.9 : b.height
-        let w = h * bezelSize.width / bezelSize.height
-        phone.frame = CGRect(x: (b.width - w) / 2, y: (b.height - h) / 2, width: w, height: h)
-        let s = h / bezelSize.height
+        // Landscape turns the whole phone a quarter turn, like iPhone Mirroring does, then turns the screen back upright.
+        let onScreen = landscape ? CGSize(width: bezelSize.height, height: bezelSize.width) : bezelSize
+        let s = min(b.width / onScreen.width, b.height / onScreen.height) * (stage ? 0.9 : 1)
+        phone.bounds = CGRect(x: 0, y: 0, width: bezelSize.width * s, height: bezelSize.height * s)
+        phone.position = CGPoint(x: b.midX, y: b.midY)
+        phone.setAffineTransform(landscape ? CGAffineTransform(rotationAngle: -.pi / 2) : .identity)
         // CALayer y-up inside a flipped view's backing layer is still top-left here (geometryFlipped).
         let r = CGRect(x: screenRect.minX * s, y: screenRect.minY * s,
                        width: screenRect.width * s, height: screenRect.height * s)
-        preview.frame = r
-        mask.frame = preview.bounds
+        preview.bounds = CGRect(origin: .zero, size: landscape ? CGSize(width: r.height, height: r.width) : r.size)
+        preview.position = CGPoint(x: r.midX, y: r.midY)
+        preview.setAffineTransform(landscape ? CGAffineTransform(rotationAngle: .pi / 2) : .identity)
+        mask.bounds = CGRect(origin: .zero, size: r.size)
+        mask.position = CGPoint(x: preview.bounds.midX, y: preview.bounds.midY)
+        mask.setAffineTransform(landscape ? CGAffineTransform(rotationAngle: -.pi / 2) : .identity)
         bezel.frame = phone.bounds
         hint.fontSize = max(11, r.width * 0.055)
         hint.frame = CGRect(x: r.minX + 16, y: r.midY - hint.fontSize * 1.4, width: r.width - 32, height: hint.fontSize * 2.8)
@@ -105,6 +112,7 @@ final class App: NSObject, NSApplicationDelegate, AVCaptureVideoDataOutputSample
     let view = MirrorView(frame: .zero)
     let session = AVCaptureSession()
     var color = 0, sizeStep = 1
+    var streamWide = false  // video queue only
 
     func applicationDidFinishLaunching(_ n: Notification) {
         let h = sizeFor(step: sizeStep)
@@ -178,6 +186,11 @@ final class App: NSObject, NSApplicationDelegate, AVCaptureVideoDataOutputSample
     }
 
     func captureOutput(_ o: AVCaptureOutput, didOutput sb: CMSampleBuffer, from c: AVCaptureConnection) {
+        // iOS sends wider-than-tall frames when the phone's screen turns sideways.
+        if let f = CMSampleBufferGetFormatDescription(sb) {
+            let d = CMVideoFormatDescriptionGetDimensions(f), wide = d.width > d.height
+            if wide != streamWide { streamWide = wide; DispatchQueue.main.async { self.view.landscape = wide; self.resize() } }
+        }
         // Show each frame as soon as it arrives instead of on its presentation timestamp.
         if let a = CMSampleBufferGetSampleAttachmentsArray(sb, createIfNecessary: true), CFArrayGetCount(a) > 0 {
             let d = unsafeBitCast(CFArrayGetValueAtIndex(a, 0), to: CFMutableDictionary.self)
@@ -209,9 +222,11 @@ final class App: NSObject, NSApplicationDelegate, AVCaptureVideoDataOutputSample
 
     func resize() {
         let h = sizeFor(step: sizeStep)
-        let w = view.stage ? h * 16 / 9 : h * bezelSize.width / bezelSize.height
+        let p = h * bezelSize.width / bezelSize.height
+        let (w, wh) = view.stage ? (h * 16 / 9, h) : view.landscape ? (h, p) : (p, h)
+        window.contentAspectRatio = NSSize(width: w, height: wh)
         let f = window.frame
-        window.setFrame(NSRect(x: f.midX - w / 2, y: f.midY - h / 2, width: w, height: h), display: true, animate: true)
+        window.setFrame(NSRect(x: f.midX - w / 2, y: f.midY - wh / 2, width: w, height: wh), display: true, animate: true)
     }
 
     func key(_ e: NSEvent) -> NSEvent? {
@@ -219,7 +234,6 @@ final class App: NSObject, NSApplicationDelegate, AVCaptureVideoDataOutputSample
         case "q": NSApp.terminate(nil)
         case "b":
             view.stage.toggle()
-            window.contentAspectRatio = view.stage ? NSSize(width: 16, height: 9) : bezelSize
             window.hasShadow = !view.stage
             resize()
         case "c": color = (color + 1) % bezels.count; setBezel()
