@@ -26,12 +26,14 @@ You need macOS 14+ and Xcode command line tools. `fetch-bezels.sh` needs Python 
 | C | frame color: silver, deep blue, orange, black, white |
 | 1 / 2 / 3 | small / medium / full-height |
 | T | keep on top of other windows |
+| ↑ / ↓ | phone audio volume (the phone's own buttons don't work while mirroring) |
 | Q, ⌘Q, right-click → Quit | quit |
 
 Drag anywhere to move it; resize from the edges.
 
 ## Limits
 
+- The phone's sound plays on the Mac, not the phone, while mirroring.
 - View only: you can't tap the phone from the Mac. Apple's built-in iPhone Mirroring app does that.
 - Portrait only.
 - Frame rate is logged to `~/Library/Logs/iPhoneMirror.log`.
